@@ -1,71 +1,165 @@
-const dueDate = new Date("2026-03-01T18:00:00Z");
-const timeEl = document.getElementById("time-remaining");
-const checkbox = document.getElementById("complete-toggle");
-const statusEl = document.getElementById("todo-status");
-const card = document.querySelector(".todo-card");
-const title = document.querySelector("[data-testid='test-todo-title']");
+let todo = {
+  title: "Onboarding of new employed Satff",
+  description: "The HR onboard all newly employed staff. This is a long description to test collapse behavior.",
+  priority: "High",
+  status: "Pending",
+  dueDate: new Date("2026-03-01T18:00:00"),
+};
 
-function updateTime() {
-  const now = new Date();
-  const diff = dueDate - now;
+let expanded = false;
 
-  const minutes = Math.floor(diff / (1000 * 60));
-  const hours = Math.floor(minutes / 60);
-  const days = Math.floor(hours / 24);
+const titleEl = document.querySelector("[data-testid='test-todo-title']");
+const descEl = document.querySelector("[data-testid='test-todo-description']");
+const priorityEl = document.querySelector("[data-testid='test-todo-priority']");
+const statusEl = document.querySelector("[data-testid='test-todo-status']");
+const indicator = document.querySelector("[data-testid='test-todo-priority-indicator']");
+const checkbox = document.getElementById("checkbox");
+const statusControl = document.getElementById("status-control");
+const timeEl = document.querySelector("[data-testid='test-todo-time-remaining']");
+const overdueEl = document.querySelector("[data-testid='test-todo-overdue-indicator']");
+const dueDateEl = document.getElementById("due-date");
 
-  if (diff <= 0) {
-    if (Math.abs(minutes) < 1) {
-      timeEl.textContent = "Due now!";
-    } else if (Math.abs(hours) < 1) {
-      timeEl.textContent = `Overdue by ${Math.abs(minutes)} minutes`;
-    } else {
-      timeEl.textContent = `Overdue by ${Math.abs(hours)} hours`;
-    }
+const form = document.getElementById("edit-form");
+const view = document.getElementById("view-mode");
+const editBtn = document.getElementById("edit-btn");
+const editWrapper = document.getElementById("edit-wrapper");
+const cancelBtn = document.getElementById("cancel-btn");
+/* RENDER */
+function render() {
+  titleEl.textContent = todo.title;
+  descEl.textContent = todo.description;
+  priorityEl.textContent = todo.priority;
+
+  statusEl.textContent = todo.status;
+
+  // STATUS COLOR FIX
+  statusEl.className = "";
+  if (todo.status === "Done") {
+    statusEl.classList.add("status-done");
+  } else if (todo.status === "In Progress") {
+    statusEl.classList.add("status-progress");
   } else {
-    if (days > 0) {
-      timeEl.textContent = `Due in ${days} days`;
-    } else if (hours > 0) {
-      timeEl.textContent = `Due in ${hours} hours`;
-    } else if (minutes > 0) {
-      timeEl.textContent = `Due in ${minutes} minutes`;
-    } else {
-      timeEl.textContent = "Due now!";
-    }
+    statusEl.classList.add("status-pending");
+  }
+
+  statusControl.value = todo.status;
+
+  indicator.className = `priority-indicator ${todo.priority.toLowerCase()}`;
+
+  checkbox.checked = todo.status === "Done";
+
+  document.querySelector(".todo-card")
+    .classList.toggle("completed", todo.status === "Done");
+
+  dueDateEl.textContent = `Due ${todo.dueDate.toDateString()}`;
+
+  handleCollapse();
+  updateTime();
+}
+
+/* TIME */
+function updateTime() {
+  if (todo.status === "Done") {
+    timeEl.textContent = "Completed";
+    return;
+  }
+
+  const diff = todo.dueDate - new Date();
+
+  if (diff < 0) {
+    overdueEl.classList.remove("hidden");
+    timeEl.classList.add("overdue");
+
+    const mins = Math.abs(Math.floor(diff / 60000));
+    const hrs = Math.floor(mins / 60);
+
+    timeEl.textContent =
+      hrs > 0 ? `Overdue by ${hrs} hours` : `Overdue by ${mins} minutes`;
+
+  } else {
+    overdueEl.classList.add("hidden");
+    timeEl.classList.remove("overdue");
+
+    const mins = Math.floor(diff / 60000);
+    const hrs = Math.floor(mins / 60);
+    const days = Math.floor(hrs / 24);
+
+    timeEl.textContent =
+      days > 0 ? `Due in ${days} days` :
+      hrs > 0 ? `Due in ${hrs} hours` :
+      `Due in ${mins} minutes`;
   }
 }
 
-updateTime();
 setInterval(updateTime, 60000);
 
-/* CHECKBOX BEHAVIOR */
-checkbox.addEventListener("change", () => {
-  if (checkbox.checked) {
-    statusEl.textContent = "Done";
-    statusEl.classList.remove("pending");
-    statusEl.classList.add("done");
-    // card.classList.add("completed");
-    document.getElementById("test-todo-title").style.color="red";
+/* COLLAPSE */
+function handleCollapse() {
+  const collapsible = document.getElementById("collapsible");
+
+  if (!expanded && todo.description.length > 100) {
+    collapsible.style.maxHeight = "60px";
+    collapsible.style.overflow = "hidden";
   } else {
-    statusEl.textContent = "Pending";
-    statusEl.classList.remove("done");
-    statusEl.classList.add("pending");
-    card.classList.remove("completed");
+    collapsible.style.maxHeight = "none";
   }
+}
+
+document.getElementById("expand-btn").addEventListener("click", () => {
+  expanded = !expanded;
+  render();
 });
 
-/* BUTTONS */
-document.querySelector("[data-testid='test-todo-edit-button']")
-  .addEventListener("click", () => {
-    console.log("edit clicked");
-  });
+/* STATUS + CHECKBOX */
+checkbox.addEventListener("change", () => {
+  todo.status = checkbox.checked ? "Done" : "Pending";
+  render();
+});
 
-document.querySelector("[data-testid='test-todo-delete-button']")
-  .addEventListener("click", () => {
-    alert("Delete clicked");
-  });
+statusControl.addEventListener("change", () => {
+  todo.status = statusControl.value;
+  render();
+});
 
-  function changeHead(){
-   document.getElementById("todo-title").style.color="Green";
-    // return change
-  
-  }
+
+/* OPEN EDIT */
+editBtn.addEventListener("click", () => {
+  editWrapper.classList.remove("hidden");
+
+  // preload values
+  document.getElementById("edit-title").value = todo.title;
+  document.getElementById("edit-desc").value = todo.description;
+  document.getElementById("edit-priority").value = todo.priority;
+  document.getElementById("edit-date").value =
+    todo.dueDate.toISOString().slice(0, 16);
+});
+
+/* CLOSE FUNCTION (REUSABLE) */
+function closeEdit() {
+  editWrapper.classList.add("hidden");
+}
+
+/* CANCEL */
+cancelBtn.addEventListener("click", closeEdit);
+
+
+/* SAVE */
+form.addEventListener("submit", (e) => {
+  e.preventDefault();
+
+  todo.title = document.getElementById("edit-title").value;
+  todo.description = document.getElementById("edit-desc").value;
+  todo.priority = document.getElementById("edit-priority").value;
+  todo.dueDate = new Date(document.getElementById("edit-date").value);
+
+  closeEdit();
+  render();
+});
+
+/* DELETE */
+document.getElementById("delete-btn").addEventListener("click", () => {
+  alert("Delete clicked");
+});
+
+/* INIT */
+render();
